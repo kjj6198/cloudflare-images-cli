@@ -1,0 +1,27 @@
+[package]
+name = "cfi"
+version = "0.1.0"
+edition = "2021"
+description = "A small CLI to manage Cloudflare Images"
+license = "MIT"
+repository = "https://github.com/kjj6198/cloudflare-images-cli"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "blocking",
+    "multipart",
+    "json",
+    "rustls-tls",
+] }
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+[dev-dependencies]
+assert_cmd = "2"
+httpmock = "0.7"
+predicates = "3"
+tempfile = "3"
