@@ -35,6 +35,10 @@ pub enum Command {
         #[arg(long)]
         account_hash: Option<String>,
 
+        /// Custom delivery domain used to build URLs as https://domain/id/variant
+        #[arg(long)]
+        delivery_domain: Option<String>,
+
         /// Skip validating the credentials against the Cloudflare API
         #[arg(long)]
         no_verify: bool,
@@ -109,7 +113,7 @@ pub enum Command {
     /// Delete an image
     Delete { id: String },
 
-    /// Print the imagedelivery.net URL for an image
+    /// Print the delivery URL for an image
     Url {
         id: String,
 

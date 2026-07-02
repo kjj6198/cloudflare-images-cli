@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 pub const ENV_ACCOUNT_ID: &str = "CF_ACCOUNT_ID";
 pub const ENV_API_TOKEN: &str = "CF_IMAGES_API_TOKEN";
 pub const ENV_ACCOUNT_HASH: &str = "CF_IMAGES_ACCOUNT_HASH";
+pub const ENV_DELIVERY_DOMAIN: &str = "CF_IMAGES_DELIVERY_DOMAIN";
 pub const ENV_CONFIG_DIR: &str = "CFI_CONFIG_DIR";
 
 const CONFIG_FILE: &str = "config.toml";
@@ -19,6 +20,9 @@ pub struct StoredConfig {
     pub account_id: Option<String>,
     pub api_token: Option<String>,
     pub account_hash: Option<String>,
+    /// Custom domain that serves images as https://<domain>/<id>/<variant>,
+    /// e.g. "image.example.com".
+    pub delivery_domain: Option<String>,
 }
 
 /// Fully resolved credentials required to talk to the API.
@@ -27,6 +31,7 @@ pub struct Credentials {
     pub account_id: String,
     pub api_token: String,
     pub account_hash: Option<String>,
+    pub delivery_domain: Option<String>,
 }
 
 pub fn config_dir() -> Result<PathBuf> {
@@ -93,6 +98,7 @@ pub fn resolve(
     account_id: Option<String>,
     api_token: Option<String>,
     account_hash: Option<String>,
+    delivery_domain: Option<String>,
 ) -> Result<Credentials> {
     let Some(account_id) = account_id.or(stored.account_id) else {
         bail!(missing_credential_message("account ID", ENV_ACCOUNT_ID));
@@ -104,6 +110,7 @@ pub fn resolve(
         account_id,
         api_token,
         account_hash: account_hash.or(stored.account_hash),
+        delivery_domain: delivery_domain.or(stored.delivery_domain),
     })
 }
 
@@ -118,6 +125,7 @@ pub fn load() -> Result<Credentials> {
         env::var(ENV_ACCOUNT_ID).ok(),
         env::var(ENV_API_TOKEN).ok(),
         env::var(ENV_ACCOUNT_HASH).ok(),
+        env::var(ENV_DELIVERY_DOMAIN).ok(),
     )
 }
 
@@ -131,6 +139,7 @@ mod tests {
             account_id: Some("acc-123".to_string()),
             api_token: Some("token-abc".to_string()),
             account_hash: Some("hash-xyz".to_string()),
+            delivery_domain: Some("images.example.com".to_string()),
         }
     }
 
@@ -179,12 +188,14 @@ mod tests {
             Some("env-acc".to_string()),
             None,
             Some("env-hash".to_string()),
+            Some("env.example.com".to_string()),
         )
         .unwrap();
 
         assert_eq!(creds.account_id, "env-acc");
         assert_eq!(creds.api_token, "token-abc");
         assert_eq!(creds.account_hash.as_deref(), Some("env-hash"));
+        assert_eq!(creds.delivery_domain.as_deref(), Some("env.example.com"));
     }
 
     #[test]
@@ -193,7 +204,7 @@ mod tests {
             account_id: None,
             ..sample()
         };
-        let err = resolve(stored, None, None, None).unwrap_err();
+        let err = resolve(stored, None, None, None, None).unwrap_err();
         assert!(err.to_string().contains(ENV_ACCOUNT_ID));
     }
 
@@ -203,7 +214,7 @@ mod tests {
             api_token: None,
             ..sample()
         };
-        let err = resolve(stored, None, None, None).unwrap_err();
+        let err = resolve(stored, None, None, None, None).unwrap_err();
         assert!(err.to_string().contains(ENV_API_TOKEN));
     }
 
@@ -213,7 +224,13 @@ mod tests {
             account_hash: None,
             ..sample()
         };
-        let creds = resolve(stored, None, None, None).unwrap();
+        let creds = resolve(stored, None, None, None, None).unwrap();
         assert_eq!(creds.account_hash, None);
+    }
+
+    #[test]
+    fn resolve_keeps_stored_delivery_domain_without_override() {
+        let creds = resolve(sample(), None, None, None, None).unwrap();
+        assert_eq!(creds.delivery_domain.as_deref(), Some("images.example.com"));
     }
 }

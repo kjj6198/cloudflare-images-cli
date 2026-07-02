@@ -32,6 +32,7 @@ You need three values from the Cloudflare dashboard:
 | Account ID | Dashboard → any zone → right sidebar, or the URL after `dash.cloudflare.com/` |
 | API token | Dashboard → My Profile → API Tokens → Create Token → custom token with the `Cloudflare Images: Edit` permission |
 | Account hash | Dashboard → Images → Developer Resources (used only to build `imagedelivery.net` URLs; optional) |
+| Custom delivery domain | Your Cloudflare Images custom domain, such as `image.kalan.dev` (optional) |
 
 Then run:
 
@@ -42,7 +43,11 @@ cfi login
 You will be prompted for each value (the token prompt hides input). Non-interactive setup is also supported:
 
 ```sh
-cfi login --account-id <ACCOUNT_ID> --api-token <TOKEN> --account-hash <HASH>
+cfi login \
+  --account-id <ACCOUNT_ID> \
+  --api-token <TOKEN> \
+  --account-hash <HASH> \
+  --delivery-domain image.kalan.dev
 ```
 
 `login` verifies the credentials against the Cloudflare API before saving. Nothing is written if verification fails; pass `--no-verify` to skip the check (e.g. when offline).
@@ -55,6 +60,7 @@ Credentials are saved to `~/.config/cfi/config.toml` (`$XDG_CONFIG_HOME/cfi/conf
 account_id = "..."
 api_token = "..."
 account_hash = "..."
+delivery_domain = "image.kalan.dev"
 ```
 
 ### Environment variables
@@ -66,6 +72,7 @@ Environment variables override the config file, which makes the CLI usable in CI
 | `CF_ACCOUNT_ID` | `account_id` |
 | `CF_IMAGES_API_TOKEN` | `api_token` |
 | `CF_IMAGES_ACCOUNT_HASH` | `account_hash` |
+| `CF_IMAGES_DELIVERY_DOMAIN` | `delivery_domain` |
 
 Check what is currently configured (the token is masked, no network calls):
 
@@ -104,6 +111,16 @@ cfi list --creator user-42     # filter by the creator field
 cfi list --json | jq '.images[].id'
 ```
 
+The default human-readable output is a box table:
+
+```text
+┌───────┬──────────────────────┬───────────┬────────┐
+│ ID    │ UPLOADED             │ FILENAME  │ SIGNED │
+├───────┼──────────────────────┼───────────┼────────┤
+│ img-1 │ 2026-07-02T10:00:00Z │ photo.jpg │ false  │
+└───────┴──────────────────────┴───────────┴────────┘
+```
+
 ### Get / Download
 
 ```sh
@@ -132,9 +149,12 @@ cfi delete <IMAGE_ID>
 ### Delivery URLs and stats
 
 ```sh
-# Print the imagedelivery.net URL (requires the account hash)
+# Print a delivery URL. A custom delivery domain is preferred when configured;
+# otherwise this uses imagedelivery.net and requires the account hash.
 cfi url <IMAGE_ID>                     # default "public" variant
 cfi url <IMAGE_ID> --variant thumbnail
+cfi url 0ed22d7f-cd7d-41a1-ae20-e62185244a00 --variant normal
+# https://image.kalan.dev/0ed22d7f-cd7d-41a1-ae20-e62185244a00/normal
 
 # Account-level usage
 cfi stats

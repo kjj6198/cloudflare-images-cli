@@ -10,6 +10,7 @@ use tempfile::TempDir;
 const ACCOUNT_ID: &str = "acc-123";
 const API_TOKEN: &str = "test-token-abcdef";
 const ACCOUNT_HASH: &str = "hash-xyz";
+const DELIVERY_DOMAIN: &str = "image.kalan.dev";
 
 fn cfi(server: &MockServer, config_dir: &Path) -> Command {
     let mut command = Command::cargo_bin("cfi").expect("binary builds");
@@ -63,6 +64,8 @@ fn login_saves_config_after_verifying_credentials() {
             API_TOKEN,
             "--account-hash",
             ACCOUNT_HASH,
+            "--delivery-domain",
+            DELIVERY_DOMAIN,
         ])
         .assert()
         .success()
@@ -75,6 +78,7 @@ fn login_saves_config_after_verifying_credentials() {
     assert!(saved.contains(ACCOUNT_ID));
     assert!(saved.contains(API_TOKEN));
     assert!(saved.contains(ACCOUNT_HASH));
+    assert!(saved.contains(DELIVERY_DOMAIN));
 }
 
 #[test]
@@ -443,6 +447,21 @@ fn url_builds_delivery_url_from_account_hash() {
 }
 
 #[test]
+fn url_prefers_custom_delivery_domain() {
+    let server = MockServer::start();
+    let config_dir = TempDir::new().unwrap();
+
+    cfi(&server, config_dir.path())
+        .env("CF_IMAGES_DELIVERY_DOMAIN", DELIVERY_DOMAIN)
+        .args(["url", "img-1", "--variant", "normal"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!(
+            "https://{DELIVERY_DOMAIN}/img-1/normal"
+        )));
+}
+
+#[test]
 fn url_without_account_hash_fails_with_hint() {
     let server = MockServer::start();
     let config_dir = TempDir::new().unwrap();
@@ -459,6 +478,7 @@ fn url_without_account_hash_fails_with_hint() {
         .args(["url", "img-1"])
         .assert()
         .failure()
+        .stderr(predicate::str::contains("CF_IMAGES_DELIVERY_DOMAIN"))
         .stderr(predicate::str::contains("CF_IMAGES_ACCOUNT_HASH"));
 }
 

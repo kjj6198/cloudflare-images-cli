@@ -29,8 +29,15 @@ fn run() -> Result<()> {
             account_id,
             api_token,
             account_hash,
+            delivery_domain,
             no_verify,
-        } => login(account_id, api_token, account_hash, no_verify),
+        } => login(
+            account_id,
+            api_token,
+            account_hash,
+            delivery_domain,
+            no_verify,
+        ),
         Command::Whoami => whoami(),
         Command::Upload {
             file,
@@ -61,6 +68,7 @@ fn login(
     account_id: Option<String>,
     api_token: Option<String>,
     account_hash: Option<String>,
+    delivery_domain: Option<String>,
     no_verify: bool,
 ) -> Result<()> {
     let account_id = match account_id {
@@ -73,13 +81,24 @@ fn login(
     };
     let account_hash = match account_hash {
         Some(value) => Some(value),
-        None => prompt_optional("Account hash for delivery URLs (optional, press Enter to skip)")?,
+        None if io::stdin().is_terminal() => {
+            prompt_optional("Account hash for delivery URLs (optional, press Enter to skip)")?
+        }
+        None => None,
+    };
+    let delivery_domain = match delivery_domain {
+        Some(value) => Some(value),
+        None if io::stdin().is_terminal() => prompt_optional(
+            "Custom delivery domain, e.g. image.example.com (optional, press Enter to skip)",
+        )?,
+        None => None,
     };
 
     let credentials = config::Credentials {
         account_id: account_id.clone(),
         api_token: api_token.clone(),
         account_hash: account_hash.clone(),
+        delivery_domain: delivery_domain.clone(),
     };
 
     if no_verify {
@@ -95,6 +114,7 @@ fn login(
         account_id: Some(account_id),
         api_token: Some(api_token),
         account_hash,
+        delivery_domain,
     };
     let path = config::save(&stored)?;
     println!("Saved credentials to {}", path.display());
@@ -111,6 +131,13 @@ fn whoami() -> Result<()> {
     println!(
         "Account hash: {}",
         credentials.account_hash.as_deref().unwrap_or("(not set)")
+    );
+    println!(
+        "Delivery domain: {}",
+        credentials
+            .delivery_domain
+            .as_deref()
+            .unwrap_or("(not set)")
     );
     println!("Config file:  {}", config::config_path()?.display());
     Ok(())
@@ -142,7 +169,7 @@ fn upload(
         return output::print_json(&image);
     }
     println!("Uploaded successfully.");
-    output::print_image(&image, credentials.account_hash.as_deref());
+    output::print_image(&image, &credentials);
     Ok(())
 }
 
@@ -167,7 +194,7 @@ fn get(id: &str, json_mode: bool) -> Result<()> {
     if json_mode {
         return output::print_json(&image);
     }
-    output::print_image(&image, credentials.account_hash.as_deref());
+    output::print_image(&image, &credentials);
     Ok(())
 }
 
@@ -198,7 +225,7 @@ fn update(
         return output::print_json(&image);
     }
     println!("Updated successfully.");
-    output::print_image(&image, credentials.account_hash.as_deref());
+    output::print_image(&image, &credentials);
     Ok(())
 }
 
@@ -215,13 +242,14 @@ fn delete(id: &str, json_mode: bool) -> Result<()> {
 
 fn url(id: &str, variant: &str) -> Result<()> {
     let credentials = config::load()?;
-    let Some(account_hash) = credentials.account_hash else {
+    let Some(url) = output::delivery_url(&credentials, id, variant) else {
         bail!(
-            "no account hash configured. Run `cfi login` or set {}",
+            "no delivery domain or account hash configured. Run `cfi login --delivery-domain <DOMAIN>` or set {} / {}",
+            config::ENV_DELIVERY_DOMAIN,
             config::ENV_ACCOUNT_HASH
         );
     };
-    println!("{}", output::delivery_url(&account_hash, id, variant));
+    println!("{url}");
     Ok(())
 }
 
@@ -254,7 +282,7 @@ fn prompt_optional(label: &str) -> Result<Option<String>> {
 
 fn prompt(label: &str) -> Result<String> {
     if !io::stdin().is_terminal() {
-        bail!("stdin is not a terminal; pass --account-id/--api-token/--account-hash instead");
+        bail!("stdin is not a terminal; pass --account-id/--api-token/--account-hash/--delivery-domain instead");
     }
     print!("{label}: ");
     io::stdout().flush()?;

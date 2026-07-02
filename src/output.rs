@@ -1,10 +1,34 @@
 use anyhow::Result;
 use serde_json::Value;
 
+use crate::config::Credentials;
 use crate::table::Table;
 
-pub fn delivery_url(account_hash: &str, image_id: &str, variant: &str) -> String {
-    format!("https://imagedelivery.net/{account_hash}/{image_id}/{variant}")
+/// Build the public URL for an image. A configured custom domain
+/// (https://<domain>/<id>/<variant>) wins over the default
+/// imagedelivery.net URL, which needs the account hash.
+pub fn delivery_url(credentials: &Credentials, image_id: &str, variant: &str) -> Option<String> {
+    if let Some(domain) = credentials
+        .delivery_domain
+        .as_deref()
+        .map(normalize_domain)
+        .filter(|domain| !domain.is_empty())
+    {
+        return Some(format!("https://{domain}/{image_id}/{variant}"));
+    }
+    credentials
+        .account_hash
+        .as_deref()
+        .map(|hash| format!("https://imagedelivery.net/{hash}/{image_id}/{variant}"))
+}
+
+fn normalize_domain(domain: &str) -> String {
+    domain
+        .trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_matches('/')
+        .to_string()
 }
 
 pub fn print_json(value: &Value) -> Result<()> {
@@ -12,7 +36,7 @@ pub fn print_json(value: &Value) -> Result<()> {
     Ok(())
 }
 
-pub fn print_image(image: &Value, account_hash: Option<&str>) {
+pub fn print_image(image: &Value, credentials: &Credentials) {
     print_field("ID", image.get("id"));
     print_field("Filename", image.get("filename"));
     print_field("Uploaded", image.get("uploaded"));
@@ -22,18 +46,22 @@ pub fn print_image(image: &Value, account_hash: Option<&str>) {
         println!("{:<12} {}", "Metadata:", compact(meta));
     }
 
-    match image.get("variants").and_then(Value::as_array) {
-        Some(variants) if !variants.is_empty() => {
-            println!("Variants:");
-            for variant in variants {
-                println!("  {}", as_text(variant));
-            }
-        }
-        _ => {
-            if let (Some(hash), Some(id)) = (account_hash, image.get("id").and_then(Value::as_str))
-            {
-                println!("{:<12} {}", "URL:", delivery_url(hash, id, "public"));
-            }
+    if let Some(url) = image
+        .get("id")
+        .and_then(Value::as_str)
+        .and_then(|id| delivery_url(credentials, id, "public"))
+    {
+        println!("{:<12} {}", "URL:", url);
+    }
+
+    if let Some(variants) = image
+        .get("variants")
+        .and_then(Value::as_array)
+        .filter(|list| !list.is_empty())
+    {
+        println!("Variants:");
+        for variant in variants {
+            println!("  {}", as_text(variant));
         }
     }
 }
@@ -106,11 +134,41 @@ pub fn mask_secret(secret: &str) -> String {
 mod tests {
     use super::*;
 
+    fn credentials(account_hash: Option<&str>, delivery_domain: Option<&str>) -> Credentials {
+        Credentials {
+            account_id: "acc".to_string(),
+            api_token: "token".to_string(),
+            account_hash: account_hash.map(str::to_string),
+            delivery_domain: delivery_domain.map(str::to_string),
+        }
+    }
+
     #[test]
     fn delivery_url_builds_imagedelivery_link() {
         assert_eq!(
-            delivery_url("hash123", "img456", "public"),
-            "https://imagedelivery.net/hash123/img456/public"
+            delivery_url(&credentials(Some("hash123"), None), "img456", "public").as_deref(),
+            Some("https://imagedelivery.net/hash123/img456/public")
+        );
+    }
+
+    #[test]
+    fn delivery_url_prefers_custom_domain() {
+        assert_eq!(
+            delivery_url(
+                &credentials(Some("hash123"), Some("https://image.kalan.dev/")),
+                "img456",
+                "normal"
+            )
+            .as_deref(),
+            Some("https://image.kalan.dev/img456/normal")
+        );
+    }
+
+    #[test]
+    fn delivery_url_returns_none_without_hash_or_domain() {
+        assert_eq!(
+            delivery_url(&credentials(None, None), "img456", "normal"),
+            None
         );
     }
 
