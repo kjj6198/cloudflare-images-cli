@@ -1,6 +1,8 @@
 use anyhow::Result;
 use serde_json::Value;
 
+use crate::table::Table;
+
 pub fn delivery_url(account_hash: &str, image_id: &str, variant: &str) -> String {
     format!("https://imagedelivery.net/{account_hash}/{image_id}/{variant}")
 }
@@ -37,24 +39,21 @@ pub fn print_image(image: &Value, account_hash: Option<&str>) {
 }
 
 pub fn print_image_list(images: &Value, result_info: &Value) {
-    let Some(images) = images.as_array() else {
+    let Some(images) = images.as_array().filter(|list| !list.is_empty()) else {
         println!("No images found.");
         return;
     };
-    if images.is_empty() {
-        println!("No images found.");
-        return;
-    }
 
-    println!("{:<36}  {:<28}  FILENAME", "ID", "UPLOADED");
+    let mut table = Table::new(["ID", "UPLOADED", "FILENAME", "SIGNED"]);
     for image in images {
-        println!(
-            "{:<36}  {:<28}  {}",
+        table.add_row([
             as_text(image.get("id").unwrap_or(&Value::Null)),
             as_text(image.get("uploaded").unwrap_or(&Value::Null)),
             as_text(image.get("filename").unwrap_or(&Value::Null)),
-        );
+            as_text(image.get("requireSignedURLs").unwrap_or(&Value::Null)),
+        ]);
     }
+    println!("{}", table.render());
 
     if let (Some(count), Some(total)) = (
         result_info.get("count").and_then(Value::as_u64),

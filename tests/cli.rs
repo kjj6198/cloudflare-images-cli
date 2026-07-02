@@ -274,8 +274,10 @@ fn list_prints_images_and_pagination() {
         .args(["list", "--page", "2", "--per-page", "10"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("img-1"))
+        .stdout(predicate::str::contains("│ ID"))
+        .stdout(predicate::str::contains("│ img-1"))
         .stdout(predicate::str::contains("photo.jpg"))
+        .stdout(predicate::str::starts_with("┌"))
         .stdout(predicate::str::contains("Showing 1 of 11 images."));
 
     list.assert();

@@ -2,6 +2,7 @@ mod api;
 mod cli;
 mod config;
 mod output;
+mod table;
 
 use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
