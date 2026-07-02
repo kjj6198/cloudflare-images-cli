@@ -214,7 +214,7 @@ Two environment variables exist for testing and are not needed in normal use:
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
 
-   The release workflow builds macOS (arm64/x86_64) and Linux (x86_64/arm64)
+   The release workflow builds macOS (arm64) and Linux (x86_64/arm64)
    binaries and publishes a GitHub release with `SHA256SUMS`.
 3. Update `Formula/cfi.rb` in
    [kjj6198/homebrew-tap](https://github.com/kjj6198/homebrew-tap) with the new

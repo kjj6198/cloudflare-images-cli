@@ -23,6 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CF_IMAGES_ACCOUNT_HASH`) for CI use
 - Size-optimized release builds (~2 MB binary)
 - Cross-platform CI (Linux, macOS, Windows) and release automation for
-  macOS (arm64/x86_64) and Linux (x86_64/arm64) binaries
+  macOS (arm64) and Linux (x86_64/arm64) binaries
 
 [1.0.0]: https://github.com/kjj6198/cloudflare-images-cli/releases/tag/v1.0.0
