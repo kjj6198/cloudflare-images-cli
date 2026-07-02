@@ -1,6 +1,6 @@
 [package]
 name = "cfi"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "A small CLI to manage Cloudflare Images"
 license = "MIT"

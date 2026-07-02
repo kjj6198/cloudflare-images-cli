@@ -215,10 +215,14 @@ Two environment variables exist for testing and are not needed in normal use:
    ```
 
    The release workflow builds macOS (arm64) and Linux (x86_64/arm64)
-   binaries and publishes a GitHub release with `SHA256SUMS`.
-3. Update `Formula/cfi.rb` in
-   [kjj6198/homebrew-tap](https://github.com/kjj6198/homebrew-tap) with the new
-   version and the checksums from `SHA256SUMS`.
+   binaries, publishes a GitHub release with `SHA256SUMS`, and regenerates
+   `Formula/cfi.rb` in
+   [kjj6198/homebrew-tap](https://github.com/kjj6198/homebrew-tap) via
+   `scripts/brew-formula.sh`.
+
+   The formula bump requires a `HOMEBREW_TAP_TOKEN` repository secret — a
+   fine-grained PAT with `contents: read and write` on the tap repo. Without
+   it, that step is skipped and the formula must be updated manually.
 
 ### Project layout
 
