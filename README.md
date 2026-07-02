@@ -15,6 +15,20 @@ Variants:
 
 ## Installation
 
+### Homebrew (macOS / Linux)
+
+```sh
+brew install kjj6198/tap/cfi
+```
+
+### Prebuilt binaries
+
+Download the archive for your platform from the
+[releases page](https://github.com/kjj6198/cloudflare-images-cli/releases),
+verify it against `SHA256SUMS`, and place `cfi` on your `PATH`.
+
+### From source
+
 Requires a Rust toolchain (install via [rustup](https://rustup.rs)).
 
 ```sh
@@ -189,6 +203,22 @@ Two environment variables exist for testing and are not needed in normal use:
 
 - `CFI_API_BASE` — override the Cloudflare API base URL (default `https://api.cloudflare.com/client/v4`)
 - `CFI_CONFIG_DIR` — override the config directory (default `~/.config/cfi`)
+
+### Releasing
+
+1. Bump `version` in `Cargo.toml` (run `cargo check` to refresh `Cargo.lock`)
+   and add a `CHANGELOG.md` entry.
+2. Merge to `main`, then tag and push:
+
+   ```sh
+   git tag vX.Y.Z && git push origin vX.Y.Z
+   ```
+
+   The release workflow builds macOS (arm64/x86_64) and Linux (x86_64/arm64)
+   binaries and publishes a GitHub release with `SHA256SUMS`.
+3. Update `Formula/cfi.rb` in
+   [kjj6198/homebrew-tap](https://github.com/kjj6198/homebrew-tap) with the new
+   version and the checksums from `SHA256SUMS`.
 
 ### Project layout
 
