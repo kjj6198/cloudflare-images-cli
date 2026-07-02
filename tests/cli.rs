@@ -12,10 +12,22 @@ const API_TOKEN: &str = "test-token-abcdef";
 const ACCOUNT_HASH: &str = "hash-xyz";
 const DELIVERY_DOMAIN: &str = "image.kalan.dev";
 
-fn cfi(server: &MockServer, config_dir: &Path) -> Command {
+// On Windows, a child process spawned without SYSTEMROOT cannot initialize
+// Winsock and every TCP connection fails with os error 10106.
+fn bare_cfi() -> Command {
     let mut command = Command::cargo_bin("cfi").expect("binary builds");
+    command.env_clear();
+    if cfg!(windows) {
+        if let Ok(system_root) = std::env::var("SYSTEMROOT") {
+            command.env("SYSTEMROOT", system_root);
+        }
+    }
     command
-        .env_clear()
+}
+
+fn cfi(server: &MockServer, config_dir: &Path) -> Command {
+    let mut command = bare_cfi();
+    command
         .env("CFI_API_BASE", server.base_url())
         .env("CFI_CONFIG_DIR", config_dir)
         .env("CF_ACCOUNT_ID", ACCOUNT_ID)
@@ -466,9 +478,8 @@ fn url_without_account_hash_fails_with_hint() {
     let server = MockServer::start();
     let config_dir = TempDir::new().unwrap();
 
-    let mut command = Command::cargo_bin("cfi").unwrap();
+    let mut command = bare_cfi();
     command
-        .env_clear()
         .env("CFI_API_BASE", server.base_url())
         .env("CFI_CONFIG_DIR", config_dir.path())
         .env("CF_ACCOUNT_ID", ACCOUNT_ID)
@@ -528,9 +539,8 @@ fn commands_fail_with_hint_when_no_credentials_exist() {
     let server = MockServer::start();
     let config_dir = TempDir::new().unwrap();
 
-    let mut command = Command::cargo_bin("cfi").unwrap();
+    let mut command = bare_cfi();
     command
-        .env_clear()
         .env("CFI_API_BASE", server.base_url())
         .env("CFI_CONFIG_DIR", config_dir.path());
 
@@ -565,9 +575,8 @@ fn credentials_are_read_from_config_file_when_env_is_absent() {
         }));
     });
 
-    let mut command = Command::cargo_bin("cfi").unwrap();
+    let mut command = bare_cfi();
     command
-        .env_clear()
         .env("CFI_API_BASE", server.base_url())
         .env("CFI_CONFIG_DIR", config_dir.path());
 
