@@ -63,3 +63,56 @@ jobs:
             --title "${{ github.ref_name }}" \
             --generate-notes \
             dist/*.tar.gz dist/SHA256SUMS
+
+  bump-formula:
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      TAP_REPO: kjj6198/homebrew-tap
+    steps:
+      - name: Check tap token
+        id: check
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::HOMEBREW_TAP_TOKEN not set; skipping Homebrew formula bump"
+          fi
+      - name: Checkout source
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+      - name: Checkout tap
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.TAP_REPO }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Regenerate formula
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --dir . --clobber
+          mkdir -p tap/Formula
+          scripts/brew-formula.sh SHA256SUMS > tap/Formula/cfi.rb
+      - name: Commit and push
+        if: steps.check.outputs.enabled == 'true'
+        working-directory: tap
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/cfi.rb
+          if git diff --cached --quiet; then
+            echo "Formula already up to date"
+          else
+            git commit -m "chore: update cfi to ${TAG}"
+            git push
+          fi
